@@ -403,6 +403,33 @@ console.log(JSON.stringify({ removed, panels: Object.keys(store.getState().panel
 
 It prints `{"removed":["legacy-report"],"panels":["files","console"]}`: the unknown panel is gone, the others are exactly where the user left them, and the group that held it keeps its remaining tabs. In a host that shares the workspace between windows, run the comparison in one place only and send each `remove-panel` through the ordering layer like any other operation, so every copy removes the same panels at the same position in the order.
 
+## Reading the layout
+
+To assert a layout, or to show a list of what every window holds, you do not need to walk the tree of splits and groups. `panelsOf(workspace, root)` lists the panels of one root in reading order, and `rootOf(workspace, panel)` names the root that holds a panel. Both are pure reads over the workspace, so they work on a copy kept in any window, in Node, or on the result of `store.getState()`:
+
+```ts
+// read-layout.ts
+import { apply, createWorkspace, panelsOf, rootOf, type Workspace } from '@iyulab/dock-core';
+
+/** A workspace with two windows: the panels of the second one were torn off the first. */
+let ws: Workspace = createWorkspace();
+const step = (op: Parameters<typeof apply>[1]): void => {
+  ws = apply(ws, op);
+};
+step({ type: 'add-root', root: 'main' });
+step({ type: 'add-panel', panel: { id: 'files', title: 'Files' }, to: { kind: 'root', root: 'main', ids: { group: 'g1' } } });
+step({ type: 'add-panel', panel: { id: 'editor', title: 'Editor' }, to: { kind: 'tabs', group: 'g1' } });
+step({ type: 'add-panel', panel: { id: 'console', title: 'Console' }, to: { kind: 'edge', group: 'g1', side: 'bottom', ids: { group: 'g2', split: 's1' } } });
+step({ type: 'detach', panel: 'console', root: 'tool-window', ids: { group: 'g3' } });
+
+// Which panels does each window show, and where is one panel? Reading order: group after group as the layout lays
+// them out, the tabs of a group in tab order. A root the workspace does not have reads as undefined, not as [].
+const layout = Object.fromEntries(Object.keys(ws.roots).map((root) => [root, panelsOf(ws, root)]));
+console.log(JSON.stringify({ layout, consoleIsIn: rootOf(ws, 'console'), misspelled: panelsOf(ws, 'tool-windw') ?? null }));
+```
+
+It prints `{"layout":{"main":["files","editor"],"tool-window":["console"]},"consoleIsIn":"tool-window","misspelled":null}`: each window shows what the operations put there, in the order a reader sees it. A root that is empty reads as `[]`; a root the workspace does not have reads as `undefined`, so a test that expects an empty window cannot pass because of a misspelled root id.
+
 ## What this page does not cover
 
 - A real screen reader's output (the renderer's accessibility tree is checked in the test suite).

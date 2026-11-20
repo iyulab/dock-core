@@ -102,12 +102,12 @@ off();
 
 test('the examples in docs/ type-check strictly for a consumer, and the runnable examples print what HOSTS.md says', () => {
   const examples = join(repo, 'docs', 'examples');
-  for (const file of ['ordered-replicas.ts', 'drag-relay.ts', 'unknown-panels.ts']) writeFileSync(join(project, file), readFileSync(join(examples, file), 'utf8'));
+  for (const file of ['ordered-replicas.ts', 'drag-relay.ts', 'unknown-panels.ts', 'read-layout.ts']) writeFileSync(join(project, file), readFileSync(join(examples, file), 'utf8'));
   writeFileSync(
     join(project, 'tsconfig.examples.json'),
     JSON.stringify({
       compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2022', lib: ['ES2022', 'DOM'], strict: true, noUncheckedIndexedAccess: true, skipLibCheck: false, noEmit: true, types: [], allowImportingTsExtensions: false },
-      include: ['ordered-replicas.ts', 'drag-relay.ts', 'unknown-panels.ts'],
+      include: ['ordered-replicas.ts', 'drag-relay.ts', 'unknown-panels.ts', 'read-layout.ts'],
     }),
   );
   const tsc = join(repo, 'node_modules', 'typescript', 'bin', 'tsc');
@@ -123,6 +123,11 @@ test('the examples in docs/ type-check strictly for a consumer, and the runnable
   const documentedRecipe = /It prints `({"removed"[^`]+})`/.exec(readFileSync(join(repo, 'docs', 'HOSTS.md'), 'utf8'))?.[1];
   assert.ok(documentedRecipe, 'HOSTS.md must state what the unknown-panels example prints');
   assert.deepEqual(JSON.parse(recipe), JSON.parse(documentedRecipe));
+
+  const reading = execFileSync(process.execPath, ['read-layout.ts'], { cwd: project, encoding: 'utf8' }).trim();
+  const documentedReading = /It prints `({"layout"[^`]+})`/.exec(readFileSync(join(repo, 'docs', 'HOSTS.md'), 'utf8'))?.[1];
+  assert.ok(documentedReading, 'HOSTS.md must state what the read-layout example prints');
+  assert.deepEqual(JSON.parse(reading), JSON.parse(documentedReading));
 });
 
 test('the declarations never point at .ts files', () => {
