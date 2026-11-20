@@ -11,6 +11,7 @@ Nothing has been tagged, so the entries are grouped by the day they were committ
 
 #### Added
 
+- `panelsOf(workspace, root)` and `rootOf(workspace, panel)`: read which panels a root shows (reading order: group after group as laid out, tabs in tab order; `undefined` for a root the workspace does not have, `[]` for an empty one) and which root holds a panel, without walking the tree by hand. `docs/HOSTS.md` has a runnable example.
 - `DockIntentDetail`, exported from `@iyulab/dock-core/element`: the type of a `dock-intent` event's `detail` (`{ op }`). The event bubbles and is composed.
 - README and `docs/HOSTS.md`: installing from a checkout, panel content, removing and restoring a layout, what a host supplies, what the renderer needs from its environment, ordering operations across copies and relaying a drag between windows (as runnable examples), restoring after an update that removed a panel, and how saved layouts are versioned.
 - A changelog and a stability note.
