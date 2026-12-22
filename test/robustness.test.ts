@@ -24,6 +24,8 @@ test('malformed operations are reported as invalid-op, never thrown, and leave t
     { type: 'add-panel', panel: 'x', to: { kind: 'tabs', group: g } },
     { type: 'resize', split: 's', sizes: 'wide' },
     { type: 'resize', split: 's', sizes: [1, '2'] },
+    { type: 'resize', split: 's', sizes: [1, 2], pixels: 240 },
+    { type: 'resize', split: 's', sizes: [1, 2], pixels: [240, 'auto'] },
     { type: 'detach', panel: 'p1', root: 'C' },
     { type: 'add-root' },
     { type: 'remove-panel' },
@@ -43,7 +45,7 @@ test('malformed operations are reported as invalid-op, never thrown, and leave t
 test('whatever apply accepts can be saved and restored (fuzzed with arbitrary values)', () => {
   const r = rng(20261119);
   const pool = ['A', 'B', 'p1', 'p2', 'p3', 'g1', '', '__proto__', 'constructor', 'x'];
-  const keys = ['type', 'root', 'panel', 'group', 'to', 'kind', 'ids', 'split', 'sizes', 'side', 'index', 'id', 'title', 'params'];
+  const keys = ['type', 'root', 'panel', 'group', 'to', 'kind', 'ids', 'split', 'sizes', 'pixels', 'side', 'index', 'id', 'title', 'params'];
   const types = ['add-root', 'remove-root', 'add-panel', 'remove-panel', 'update-panel', 'activate', 'resize', 'move-panel', 'move-group', 'detach'];
   const value = (depth: number): unknown => {
     switch (r.int(depth > 2 ? 4 : 7)) {

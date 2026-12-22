@@ -73,6 +73,10 @@ export function validateWorkspace(w: Workspace): string[] {
         if (n.children.length === 0) problems.push(`split "${n.id}" has no children`);
         if (n.sizes.length !== n.children.length) problems.push(`split "${n.id}": sizes do not match children`);
         if (n.sizes.some((s) => !(Number.isFinite(s) && s > 0))) problems.push(`split "${n.id}": sizes must be positive`);
+        if (n.pixels) {
+          if (n.pixels.length !== n.children.length) problems.push(`split "${n.id}": pixels do not match children`);
+          if (n.pixels.some((p) => p !== null && !(Number.isFinite(p) && p > 0))) problems.push(`split "${n.id}": pixels must be positive or null`);
+        }
         n.children.forEach(visit);
       }
     };
@@ -110,6 +114,9 @@ function shapeProblems(v: Record<string, unknown>): string[] {
       if (n.direction !== 'row' && n.direction !== 'column') out.push(`${where}: split.direction must be "row" or "column"`);
       if (!Array.isArray(n.children)) return void out.push(`${where}: split.children must be a list`);
       if (!Array.isArray(n.sizes) || !n.sizes.every((s) => typeof s === 'number')) out.push(`${where}: split.sizes must be numbers`);
+      if (n.pixels !== undefined && (!Array.isArray(n.pixels) || !n.pixels.every((p) => p === null || typeof p === 'number'))) {
+        out.push(`${where}: split.pixels must be numbers or null`);
+      }
       n.children.forEach((c, i) => node(c, `${where}/${i}`));
     } else out.push(`${where}: unknown node kind`);
   };

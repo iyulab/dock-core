@@ -39,6 +39,12 @@ export interface Split {
   readonly children: readonly Node[];
   /** Relative sizes, one per child, each positive. Normalized to sum to 1 after every operation. */
   readonly sizes: readonly number[];
+  /**
+   * One entry per child: a width (or height) in CSS pixels the child keeps when the split grows or shrinks, or `null` for
+   * a child that shares the rest by `sizes`. Absent when no child is fixed. If every child is fixed, the split is filled
+   * in proportion to the pixels.
+   */
+  readonly pixels?: readonly (number | null)[];
 }
 
 export type Node = Tabs | Split;
@@ -74,6 +80,7 @@ export interface MutableSplit {
   direction: Direction;
   children: MutableNode[];
   sizes: number[];
+  pixels?: (number | null)[];
 }
 export type MutableNode = MutableTabs | MutableSplit;
 export interface MutableRoot {

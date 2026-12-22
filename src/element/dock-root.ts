@@ -1,6 +1,6 @@
 import { hitTest, placementFor, tabInsertIndex, type GroupGeometry, type Hit, type Point, type Rect } from '../model/hit-test.ts';
 import type { Op } from '../model/ops.ts';
-import type { GroupId, Node, PanelId, RootId, Split, SplitId, Tabs, Workspace } from '../model/types.ts';
+import type { Direction, GroupId, Node, PanelId, RootId, Split, SplitId, Tabs, Workspace } from '../model/types.ts';
 import { defaultIdSource, type IdSource } from './ids.ts';
 import { STYLES } from './styles.ts';
 import { DEFAULT_TEXTS, type DockTexts } from './texts.ts';
@@ -38,6 +38,51 @@ const DRAG_THRESHOLD = 5;
 
 let dragCounter = 0;
 const toRect = (r: DOMRect): Rect => ({ x: r.left, y: r.top, width: r.width, height: r.height });
+
+const cellsOf = (split: HTMLElement): HTMLElement[] => [...split.children].filter((c): c is HTMLElement => c.classList.contains('cell'));
+
+/**
+ * Gives every cell of a split its room: a fixed child keeps its pixels and the others share the rest. When no child
+ * shares, the fixed ones fill the split in proportion, so closing the middle never leaves a hole.
+ */
+function layOut(cells: readonly HTMLElement[], direction: Direction, sizes: readonly number[], pixels?: readonly (number | null)[]): void {
+  const fixed = (i: number): number | null => pixels?.[i] ?? null;
+  const anyShares = cells.some((_, i) => fixed(i) === null);
+  const weights = cells.map((_, i) => (anyShares ? (fixed(i) === null ? (sizes[i] ?? 0) : 0) : (fixed(i) ?? 0)));
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  cells.forEach((cell, i) => {
+    const px = fixed(i);
+    cell.style.flex = anyShares && px !== null ? `0 1 ${px}px` : `${(((weights[i] ?? 0) / total) * 100).toString()} 1 0`;
+    // fixed neighbours give way before a sharing child becomes too small to use
+    const least = pixels && px === null ? `${MIN_GROUP_SIZE}px` : '';
+    cell.style.minWidth = direction === 'row' ? least : '';
+    cell.style.minHeight = direction === 'column' ? least : '';
+  });
+}
+
+/** What a split becomes when the children around splitter `index` are dragged to `a` and `b` pixels. The others stay as they are. */
+function resized(node: Split, widths: readonly number[], index: number, a: number, b: number): { sizes: number[]; pixels?: (number | null)[] } {
+  const sizes = [...node.sizes];
+  const pixels = node.pixels;
+  const now = widths.map((w, i) => (i === index - 1 ? a : i === index ? b : w));
+  const shares = (i: number): boolean => (pixels?.[i] ?? null) === null;
+  if (shares(index - 1) && shares(index)) {
+    const both = (sizes[index - 1] ?? 0) + (sizes[index] ?? 0);
+    sizes[index - 1] = (both * a) / (a + b);
+    sizes[index] = (both * b) / (a + b);
+    return pixels ? { sizes, pixels: [...pixels] } : { sizes };
+  }
+  // the room that is shared changes, so every sharing child is weighed again by the pixels it should have
+  const sum = (xs: readonly number[]): number => xs.reduce((t, x, i) => (shares(i) ? t + x : t), 0);
+  const weight = sum(node.sizes);
+  const room = sum(now);
+  const anyShares = room > 0;
+  return {
+    sizes: sizes.map((s, i) => (shares(i) ? (weight * (now[i] ?? 0)) / room : s)),
+    // with nothing sharing, the pixels on screen are a proportion of the stored ones: store what is on screen
+    pixels: now.map((w, i) => (shares(i) ? null : i === index - 1 || i === index || !anyShares ? Math.max(1, Math.round(w)) : (pixels?.[i] ?? null))),
+  };
+}
 
 interface ActiveDrag {
   readonly session: DragSession;
@@ -249,7 +294,6 @@ export class DockRoot extends HTMLElement {
     this.#splits.set(node.id, node);
     const split = el('div', `split ${node.direction}`);
     split.dataset['splitId'] = node.id;
-    const total = node.sizes.reduce((a, b) => a + b, 0) || 1;
     node.children.forEach((child, i) => {
       if (i > 0) {
         const gutter = el('div', 'gutter');
@@ -258,10 +302,10 @@ export class DockRoot extends HTMLElement {
         split.append(gutter);
       }
       const cell = el('div', 'cell');
-      cell.style.flex = `${(((node.sizes[i] ?? 0) / total) * 100).toString()} 1 0`;
       cell.append(this.#renderNode(child));
       split.append(cell);
     });
+    layOut(cellsOf(split), node.direction, node.sizes, node.pixels);
     return split;
   }
 
@@ -464,46 +508,36 @@ export class DockRoot extends HTMLElement {
     if (!node || !Number.isInteger(index)) return;
     e.preventDefault();
     const row = node.direction === 'row';
-    const total = (row ? splitEl.clientWidth : splitEl.clientHeight) || 1;
-    const sum = node.sizes.reduce((a, b) => a + b, 0) || 1;
-    const cells = [...splitEl.children].filter((c): c is HTMLElement => c.classList.contains('cell'));
-    const before = cells[index - 1];
-    const after = cells[index];
+    const cells = cellsOf(splitEl);
     const start = row ? e.clientX : e.clientY;
-    const a0 = node.sizes[index - 1] ?? 0;
-    const b0 = node.sizes[index] ?? 0;
-    const minUnits = (MIN_GROUP_SIZE / total) * sum;
-    let live: [number, number] | null = null;
+    const widths = cells.map((c) => (row ? c.getBoundingClientRect().width : c.getBoundingClientRect().height));
+    const a0 = widths[index - 1] ?? 0;
+    const b0 = widths[index] ?? 0;
+    let live: { sizes: number[]; pixels?: (number | null)[] } | null = null;
     gutter.classList.add('dragging');
     gutter.setPointerCapture(e.pointerId);
 
     const move = (ev: PointerEvent): void => {
-      const d = (((row ? ev.clientX : ev.clientY) - start) / total) * sum;
+      const d = (row ? ev.clientX : ev.clientY) - start;
       let a = a0 + d;
       let b = b0 - d;
-      if (a < minUnits) {
-        b -= minUnits - a;
-        a = minUnits;
+      if (a < MIN_GROUP_SIZE) {
+        b -= MIN_GROUP_SIZE - a;
+        a = MIN_GROUP_SIZE;
       }
-      if (b < minUnits) {
-        a -= minUnits - b;
-        b = minUnits;
+      if (b < MIN_GROUP_SIZE) {
+        a -= MIN_GROUP_SIZE - b;
+        b = MIN_GROUP_SIZE;
       }
-      if (before) before.style.flex = `${((a / sum) * 100).toString()} 1 0`;
-      if (after) after.style.flex = `${((b / sum) * 100).toString()} 1 0`;
-      live = [a, b];
+      live = resized(node, widths, index, Math.max(1, a), Math.max(1, b));
+      layOut(cells, node.direction, live.sizes, live.pixels);
     };
     const end = (): void => {
       gutter.removeEventListener('pointermove', move);
       gutter.removeEventListener('pointerup', end);
       gutter.removeEventListener('pointercancel', end);
       gutter.classList.remove('dragging');
-      if (live) {
-        const sizes = [...node.sizes];
-        sizes[index - 1] = live[0];
-        sizes[index] = live[1];
-        this.#emitIntent({ type: 'resize', split: node.id, sizes });
-      }
+      if (live) this.#emitIntent({ type: 'resize', split: node.id, ...live });
     };
     gutter.addEventListener('pointermove', move);
     gutter.addEventListener('pointerup', end);

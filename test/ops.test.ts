@@ -178,3 +178,64 @@ test('remove-root removes only an empty root', () => {
   const ws = must(sample(), { type: 'remove-root', root: 'B' });
   assert.equal(ws.roots.B, undefined);
 });
+
+/* ---- fixed children: a side keeps its pixels, the middle takes the rest ---- */
+
+const pixelsOf = (n: Node | null): readonly (number | null)[] | undefined => (n && n.kind === 'split' ? n.pixels : undefined);
+
+/** Root A as `[l] | [m] | [r]`, the sides fixed at 240 and 360. */
+function sides(): Workspace {
+  const id = ids('w');
+  let ws = must(createWorkspace(), { type: 'add-root', root: 'A' });
+  ws = must(ws, { type: 'add-panel', panel: { id: 'l', title: 'L' }, to: { kind: 'root', root: 'A', ids: { group: id.next() } } });
+  ws = must(ws, { type: 'add-panel', panel: { id: 'm', title: 'M' }, to: { kind: 'edge', group: groupIdOf(ws, 'l'), side: 'right', ids: id.group() } });
+  ws = must(ws, { type: 'add-panel', panel: { id: 'r', title: 'R' }, to: { kind: 'edge', group: groupIdOf(ws, 'm'), side: 'right', ids: id.group() } });
+  const split = ws.roots.A!.node!.id;
+  return must(ws, { type: 'resize', split, sizes: [1, 2, 1], pixels: [240, null, 360] });
+}
+
+test('resize with pixels fixes children; without pixels it leaves them fixed; all null frees them', () => {
+  const ws = sides();
+  const split = ws.roots.A!.node!.id;
+  assert.deepEqual(pixelsOf(ws.roots.A!.node), [240, null, 360]);
+  close(sizesOf(ws.roots.A!.node), [0.25, 0.5, 0.25]);
+  assert.deepEqual(pixelsOf(must(ws, { type: 'resize', split, sizes: [1, 1, 1] }).roots.A!.node), [240, null, 360]);
+  const freed = must(ws, { type: 'resize', split, sizes: [1, 1, 1], pixels: [null, null, null] }).roots.A!.node!;
+  assert.equal(Object.hasOwn(freed, 'pixels'), false, 'a split without fixed children carries no list');
+  mustFail(ws, { type: 'resize', split, sizes: [1, 1, 1], pixels: [240, null] }, 'invalid-sizes');
+  mustFail(ws, { type: 'resize', split, sizes: [1, 1, 1], pixels: [0, null, 360] }, 'invalid-sizes');
+  mustFail(ws, { type: 'resize', split, sizes: [1, 1, 1], pixels: [Number.NaN, null, 360] }, 'invalid-sizes');
+});
+
+test('a fixed child keeps its pixels when a sibling goes, when it is split, and when it is unwrapped', () => {
+  const id = ids('x');
+  let ws = sides();
+  assert.deepEqual(pixelsOf(must(ws, { type: 'remove-panel', panel: 'l' }).roots.A!.node), [null, 360]);
+  // the right side becomes a column: the column is as wide as the group was
+  ws = must(ws, { type: 'add-panel', panel: { id: 'r2', title: 'R2' }, to: { kind: 'edge', group: groupIdOf(ws, 'r'), side: 'bottom', ids: id.group() } });
+  assert.equal(layout(ws, 'A'), 'row([l*] | [m*] | column([r*] | [r2*]))');
+  assert.deepEqual(pixelsOf(ws.roots.A!.node), [240, null, 360]);
+  // and back
+  ws = must(ws, { type: 'remove-panel', panel: 'r' });
+  assert.equal(layout(ws, 'A'), 'row([l*] | [m*] | [r2*])');
+  assert.deepEqual(pixelsOf(ws.roots.A!.node), [240, null, 360]);
+});
+
+test('a group dropped beside a fixed one takes half of its pixels; beside a sharing one it shares', () => {
+  const id = ids('y');
+  const ws = sides();
+  const beside = (g: string): Workspace =>
+    must(ws, { type: 'add-panel', panel: { id: 'n', title: 'N' }, to: { kind: 'edge', group: groupIdOf(ws, g), side: 'left', ids: id.group() } });
+  assert.deepEqual(pixelsOf(beside('r').roots.A!.node), [240, null, 180, 180]);
+  assert.deepEqual(pixelsOf(beside('m').roots.A!.node), [240, null, null, 360]);
+});
+
+test('a row merged out of a fixed column still takes the same room', () => {
+  const id = ids('z');
+  let ws = sides();
+  ws = must(ws, { type: 'add-panel', panel: { id: 'r2', title: 'R2' }, to: { kind: 'edge', group: groupIdOf(ws, 'r'), side: 'bottom', ids: id.group() } });
+  ws = must(ws, { type: 'add-panel', panel: { id: 'r3', title: 'R3' }, to: { kind: 'edge', group: groupIdOf(ws, 'r2'), side: 'right', ids: id.group() } });
+  ws = must(ws, { type: 'remove-panel', panel: 'r' });
+  assert.equal(layout(ws, 'A'), 'row([l*] | [m*] | [r2*] | [r3*])');
+  assert.deepEqual(pixelsOf(ws.roots.A!.node), [240, null, 180, 180]);
+});

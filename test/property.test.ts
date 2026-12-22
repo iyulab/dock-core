@@ -42,7 +42,9 @@ function randomOp(ws: Workspace, r: ReturnType<typeof rng>, fresh: () => string)
     case 'resize': {
       const s = r.pick(inv.splits);
       const n = s ? (r.chance(0.9) ? s.children : s.children + 1) : 2;
-      return { type: 'resize', split: s?.id ?? 'ghost', sizes: Array.from({ length: n }, () => (r.chance(0.03) ? 0 : 0.1 + r.next())) };
+      const sizes = Array.from({ length: n }, () => (r.chance(0.03) ? 0 : 0.1 + r.next()));
+      if (r.chance(0.4)) return { type: 'resize', split: s?.id ?? 'ghost', sizes };
+      return { type: 'resize', split: s?.id ?? 'ghost', sizes, pixels: sizes.map(() => (r.chance(0.5) ? null : r.chance(0.03) ? 0 : 50 + r.next() * 400)) };
     }
     case 'add-root':
       return { type: 'add-root', root: r.chance(0.9) ? fresh() : root() };

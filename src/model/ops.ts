@@ -51,7 +51,16 @@ export type Op =
    */
   | { readonly type: 'update-panel'; readonly panel: PanelId; readonly title?: string; readonly params?: Json }
   | { readonly type: 'activate'; readonly panel: PanelId }
-  | { readonly type: 'resize'; readonly split: SplitId; readonly sizes: readonly number[] }
+  /**
+   * Sets the shares of a split's children and, with `pixels`, which of them are fixed (see `Split.pixels`). Without
+   * `pixels` the fixed children stay as they are.
+   */
+  | {
+      readonly type: 'resize';
+      readonly split: SplitId;
+      readonly sizes: readonly number[];
+      readonly pixels?: readonly (number | null)[];
+    }
   | { readonly type: 'move-panel'; readonly panel: PanelId; readonly to: Placement }
   /** Moves every panel of a group. Creates a new group (`ids.group`) at the destination, or merges into a group. */
   | { readonly type: 'move-group'; readonly group: GroupId; readonly to: Placement }
@@ -181,6 +190,9 @@ function checkOp(op: unknown): void {
     case 'resize':
       str('split');
       if (!Array.isArray(op.sizes) || !op.sizes.every((s) => typeof s === 'number')) bad('resize: sizes must be a list of numbers');
+      if (op.pixels !== undefined && (!Array.isArray(op.pixels) || !op.pixels.every((p) => p === null || typeof p === 'number'))) {
+        bad('resize: pixels must be a list of numbers or null');
+      }
       return;
     case 'move-panel':
       str('panel');
@@ -300,6 +312,13 @@ function place(w: W, panels: PanelId[], active: PanelId, to: Placement): void {
         g.parent.sizes[g.index] = half;
         g.parent.children.splice(at, 0, created);
         g.parent.sizes.splice(at, 0, half);
+        if (g.parent.pixels) {
+          // a fixed group shares its own pixels with the newcomer, as the drop preview shows
+          const fixed = g.parent.pixels[g.index] ?? null;
+          const part = fixed === null ? null : fixed / 2;
+          g.parent.pixels[g.index] = part;
+          g.parent.pixels.splice(at, 0, part);
+        }
       } else {
         const split: MSplit = {
           kind: 'split',
@@ -366,8 +385,13 @@ function run(w: W, op: Op): void {
       const split = findSplit(w, op.split) ?? fail('unknown-split', `no split with id "${op.split}"`);
       const ok = op.sizes.length === split.children.length && op.sizes.every((s) => Number.isFinite(s) && s > 0);
       if (!ok) fail('invalid-sizes', 'sizes must be positive numbers, one per child');
+      const pixels = op.pixels;
+      if (pixels && !(pixels.length === split.children.length && pixels.every((p) => p === null || (Number.isFinite(p) && p > 0)))) {
+        fail('invalid-sizes', 'pixels must be positive numbers or null, one per child');
+      }
       const sum = op.sizes.reduce((a, b) => a + b, 0);
       split.sizes = op.sizes.map((s) => s / sum);
+      if (pixels) split.pixels = [...pixels]; // normalization drops the list when nothing in it is fixed
       return;
     }
     case 'move-panel': {

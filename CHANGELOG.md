@@ -7,6 +7,12 @@ consumer has to follow are marked **Breaking**. See *Stability* in the README fo
 
 Nothing has been tagged, so the entries are grouped by the day they were committed. If you run a checkout, `git log -1 --format=%cs` gives its date; the sections from that date forward are the ones that may apply to you.
 
+### 2026-12-23
+
+#### Added
+
+- A split can hold children of a fixed width (or height): `Split.pixels` has one entry per child, a number of CSS pixels or `null` for a child that shares the rest by `sizes`. The `resize` operation sets it with an optional `pixels`; without it the fixed children stay as they are. When the window grows, fixed sides keep their width and the middle takes the rest; in a narrow window they give way before a sharing child falls under the minimum size; when no child shares, the fixed ones fill the split in proportion. Dragging a splitter beside a fixed child changes its pixels. A layout without fixed children is stored as before. A copy of the workspace that does not know `pixels` ignores it, so update every window of an app together.
+
 ### 2026-12-22
 
 #### Added

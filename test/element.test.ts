@@ -124,6 +124,57 @@ test('S1.2 + S1.3: splitter resizes live, commits once on release, keeps the min
     near((await d.group('a', 'gEx')).width, 90, 3, 'minimum group size');
   }));
 
+test('fixed children keep their pixels while the root is resized, and the splitter moves only what is beside it', { skip: SKIP }, () =>
+  withPage('normal', async (d) => {
+    const width = async (gid: string): Promise<number> => (await d.group('a', gid)).width;
+    const resizeRoot = async (px: number): Promise<void> => {
+      await d.page.eval(`document.getElementById('a').style.width = '${px}px'`);
+      await d.settle();
+    };
+    const split = rootSplit(await d.ws(), 'A');
+    await d.call(`store.dispatch({ type: 'resize', split: '${split.id}', sizes: [1, 2, 1], pixels: [160, null, 200] })`);
+    await d.settle();
+    near(await width('gEx'), 160, 0.5, 'left');
+    near(await width('gIn'), 200, 0.5, 'right');
+    near(await width('gEd'), 760 - 160 - 200 - 2, 0.5, 'the middle takes the rest');
+    await resizeRoot(1100);
+    near(await width('gEx'), 160, 0.5, 'left after the window grew');
+    near(await width('gIn'), 200, 0.5, 'right after the window grew');
+    near(await width('gEd'), 1100 - 160 - 200 - 2, 0.5, 'the middle after the window grew');
+
+    // a narrow window: the sides give way before the middle is gone
+    await resizeRoot(300);
+    near(await width('gEd'), 90, 0.5, 'the middle keeps the minimum');
+    await resizeRoot(760);
+    near(await width('gEx'), 160, 0.5, 'and the sides come back');
+
+    const g = await d.call<R>('gutter("a",0)');
+    const from = { x: g.cx, y: g.y + 100 };
+    await d.page.dragTo(from, [{ x: from.x + 20, y: from.y }, { x: from.x + 40, y: from.y }]);
+    near(await width('gEx'), 200, 1, 'follows the pointer');
+    near(await width('gIn'), 200, 0.5, 'the far side does not move');
+    await d.page.up({ x: from.x + 40, y: from.y });
+    await d.settle();
+    assert.deepEqual(rootSplit(await d.ws(), 'A').pixels, [200, null, 200]);
+    assert.equal(await d.call('log.intents.filter((t) => t === "resize").length'), 1, 'one operation for the whole drag');
+  }));
+
+test('when nothing is left to share the room, fixed children fill the split', { skip: SKIP }, () =>
+  withPage('normal', async (d) => {
+    const split = rootSplit(await d.ws(), 'A');
+    await d.call(`store.dispatch({ type: 'resize', split: '${split.id}', sizes: [1, 2, 1], pixels: [100, null, 300] })`);
+    for (const panel of ['ed1', 'ed2', 'tm']) await d.call(`store.dispatch({ type: 'remove-panel', panel: '${panel}' })`);
+    await d.settle();
+    assert.equal(await d.layout('A'), 'row([ex*] | [in*])');
+    assert.deepEqual(rootSplit(await d.ws(), 'A').pixels, [100, 300], 'the stored pixels are kept for when a middle comes back');
+    near((await d.group('a', 'gEx')).width, 759 / 4, 1, 'left');
+    near((await d.group('a', 'gIn')).width, (759 * 3) / 4, 1, 'right');
+    const g = await d.call<R>('gutter("a",0)');
+    await d.page.drag({ x: g.cx, y: g.y + 100 }, { x: g.cx + 60, y: g.y + 100 }, 4);
+    await d.settle();
+    near((await d.group('a', 'gEx')).width, 759 / 4 + 60, 2, 'the splitter works there too');
+  }));
+
 test('S1.4: closing the last tab removes the group and collapses the split', { skip: SKIP }, () =>
   withPage('normal', async (d) => {
     await d.page.click(pt(await d.call<R>('closeBtn("a","tm")')));
