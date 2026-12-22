@@ -93,6 +93,14 @@ Several `<dock-root>` elements in one document can move panels between each othe
 `dock-drag` (cancelable) and drives the target with `dragOver` / `dragLeave` / `drop`; the element never creates windows.
 Theming is through CSS custom properties (`--dock-accent`, `--dock-bg`, …) and `part`s.
 
+The element's own texts are English unless you assign `texts`; give the ones to change, the rest stay as they are:
+
+```ts
+element.texts = { close: (title) => `${title} 닫기`, reset: '기본 배치로' };
+```
+
+To ask before a panel closes, listen to `dock-intent` yourself instead of calling `attachStore`: nothing is removed until you dispatch the `remove-panel` operation.
+
 Accessibility: tab groups follow the WAI-ARIA tabs pattern (`tablist`, `tab`, `tabpanel`); a tab and its panel are named by the panel's title, the close control is a `button` named "Close <title>", and the layout has one tab stop per group (arrows, Home, End and Delete work inside it). The test suite checks this against the browser's accessibility tree and with keyboard-only input in a real browser. It does not check what a particular screen reader says: no screen reader has been run against it.
 
 ### Panel content, removing and restoring

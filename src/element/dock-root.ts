@@ -3,6 +3,7 @@ import type { Op } from '../model/ops.ts';
 import type { GroupId, Node, PanelId, RootId, Split, SplitId, Tabs, Workspace } from '../model/types.ts';
 import { defaultIdSource, type IdSource } from './ids.ts';
 import { STYLES } from './styles.ts';
+import { DEFAULT_TEXTS, type DockTexts } from './texts.ts';
 
 /** A drag in progress. Carries identifiers only: the panel itself lives in the shared workspace registry. */
 export interface DragSession {
@@ -81,6 +82,7 @@ export class DockRoot extends HTMLElement {
   #workspace: Workspace | null = null;
   #root: RootId = '';
   #error: string | null = null;
+  #texts: DockTexts = DEFAULT_TEXTS;
   readonly #loading = new Set<PanelId>();
 
   readonly #surface: HTMLElement;
@@ -140,6 +142,18 @@ export class DockRoot extends HTMLElement {
   }
   set error(value: string | null) {
     this.#error = value;
+    this.#render();
+  }
+
+  /**
+   * The texts the element shows, in the language of the page. Assign only the ones to change: the others go back to the
+   * English defaults, so a new assignment does not add to the previous one.
+   */
+  get texts(): DockTexts {
+    return this.#texts;
+  }
+  set texts(value: Partial<DockTexts>) {
+    this.#texts = { ...DEFAULT_TEXTS, ...value };
     this.#render();
   }
 
@@ -281,7 +295,7 @@ export class DockRoot extends HTMLElement {
       const close = el('span', 'close');
       close.dataset['close'] = id;
       close.setAttribute('role', 'button');
-      close.setAttribute('aria-label', `Close ${panel?.title ?? id}`);
+      close.setAttribute('aria-label', this.#texts.close(panel?.title ?? id));
       close.textContent = '✕';
       tab.append(label, close);
       bar.append(tab);
@@ -314,9 +328,9 @@ export class DockRoot extends HTMLElement {
     const box = el('div', 'state empty');
     const inner = document.createElement('div');
     const title = el('div', 'title');
-    title.textContent = 'No panels in this window';
+    title.textContent = this.#texts.emptyTitle;
     const hint = document.createElement('div');
-    hint.textContent = 'Drag a tab here to dock it.';
+    hint.textContent = this.#texts.emptyHint;
     inner.append(title, hint);
     box.append(inner);
     return box;
@@ -341,13 +355,13 @@ export class DockRoot extends HTMLElement {
     const box = el('div', 'state error');
     const inner = document.createElement('div');
     const title = el('div', 'title');
-    title.textContent = 'Couldn’t restore this layout';
+    title.textContent = this.#texts.restoreFailed;
     const why = document.createElement('div');
     why.textContent = reason;
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.dataset['reset'] = '';
-    reset.textContent = 'Reset layout';
+    reset.textContent = this.#texts.reset;
     inner.append(title, why, reset);
     box.append(inner);
     return box;
@@ -613,7 +627,7 @@ export class DockRoot extends HTMLElement {
     if (record.node === null) {
       const rect = toRect(this.#surface.getBoundingClientRect());
       const inside = point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height;
-      return inside ? { hit: null, region: rect, label: 'dock here' } : null;
+      return inside ? { hit: null, region: rect, label: this.#texts.dropHere } : null;
     }
     const groups: GroupGeometry[] = [];
     for (const g of this.#surface.querySelectorAll<HTMLElement>('.tabs')) {
@@ -641,7 +655,7 @@ export class DockRoot extends HTMLElement {
         insertAt: { x: at.lineX ?? barRect.x, top: barRect.y + 4, height: Math.max(0, barRect.height - 8) },
       };
     }
-    return { hit, region: hit.region, label: hit.zone === 'center' ? 'add to group' : `split ${hit.zone}` };
+    return { hit, region: hit.region, label: hit.zone === 'center' ? this.#texts.dropInto : this.#texts.dropBeside(hit.zone) };
   }
 
   #showTarget(target: DropTarget | null): void {

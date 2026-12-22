@@ -12,6 +12,7 @@ Nothing has been tagged, so the entries are grouped by the day they were committ
 #### Added
 
 - `update-panel`: changes the title or the `params` of a panel that is already placed, without moving it or changing which tab is active. A copy of the workspace that does not know this operation rejects it with `invalid-op`, so update every window of an app together.
+- `texts` on `<dock-root>`: the texts the element shows (the name of the close control, the empty and error states, the drop overlay), so an app can show them in its own language. The defaults are the English texts as before; `DockTexts` and `DEFAULT_TEXTS` are exported from `@iyulab/dock-core/element`.
 
 ### 2026-11-20
 

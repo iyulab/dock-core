@@ -155,6 +155,19 @@ test('a retitled panel shows its new name on the tab and the close control, and 
     })()`), ['ed2', 'Close Order 1042']);
   }));
 
+test('the texts an app assigns replace the English ones, and the ones it leaves out stay', { skip: SKIP }, () =>
+  withPage('empty', async (d) => {
+    const closeName = (): Promise<string> => d.page.eval(`document.querySelector('dock-root').shadowRoot.querySelector('.close').getAttribute('aria-label')`);
+    const english = await closeName();
+    assert.match(english, /^Close /);
+    await d.page.eval(`document.querySelectorAll('dock-root').forEach((e) => { e.texts = { close: (t) => t + ' 닫기', emptyTitle: '빈 창' }; })`);
+    await d.settle();
+    assert.equal(await closeName(), `${english.slice('Close '.length)} 닫기`);
+    const empty = await d.call<string>('text("b")');
+    assert.match(empty, /빈 창/);
+    assert.match(empty, /Drag a tab here to dock it\./);
+  }));
+
 test('S1.5: an empty window shows the empty state', { skip: SKIP }, () =>
   withPage('empty', async (d) => {
     const text = await d.call<string>('text("b")');
