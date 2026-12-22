@@ -27,6 +27,10 @@ test('malformed operations are reported as invalid-op, never thrown, and leave t
     { type: 'detach', panel: 'p1', root: 'C' },
     { type: 'add-root' },
     { type: 'remove-panel' },
+    { type: 'update-panel', panel: 'p1' }, // nothing to change
+    { type: 'update-panel', title: 't' },
+    { type: 'update-panel', panel: 'p1', title: 7 },
+    { type: 'update-panel', panel: 'p1', params: { f: () => 1 } },
   ];
   for (const op of malformed) {
     const r = tryApply(ws, asOp(op));
@@ -40,7 +44,7 @@ test('whatever apply accepts can be saved and restored (fuzzed with arbitrary va
   const r = rng(20261119);
   const pool = ['A', 'B', 'p1', 'p2', 'p3', 'g1', '', '__proto__', 'constructor', 'x'];
   const keys = ['type', 'root', 'panel', 'group', 'to', 'kind', 'ids', 'split', 'sizes', 'side', 'index', 'id', 'title', 'params'];
-  const types = ['add-root', 'remove-root', 'add-panel', 'remove-panel', 'activate', 'resize', 'move-panel', 'move-group', 'detach'];
+  const types = ['add-root', 'remove-root', 'add-panel', 'remove-panel', 'update-panel', 'activate', 'resize', 'move-panel', 'move-group', 'detach'];
   const value = (depth: number): unknown => {
     switch (r.int(depth > 2 ? 4 : 7)) {
       case 0: return r.pick(pool);

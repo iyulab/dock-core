@@ -27,7 +27,7 @@ The library starts from the essential core and widens only when a need is real.
 
 **Core (in from the start)**
 - Model: `Workspace` with roots; a node is a tab group or a split, and every panel is registered once in a workspace-wide registry (panel ids are unique across the whole workspace).
-- Operations: add or remove a panel, activate a tab, resize a split, move a panel or group to a drop target,
+- Operations: add or remove a panel, change its title or params, activate a tab, resize a split, move a panel or group to a drop target,
   move between roots, detach into a new root.
 - Serialization to and from JSON, with a schema version and a defined failure state.
 - Hit-testing from a pointer position and node rectangles to a drop zone (tab bar, center, left, right, top, bottom).

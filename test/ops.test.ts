@@ -92,6 +92,24 @@ test('removing the active tab activates the neighbour; closing the last tab coll
   assert.equal(ws.panels.p1, undefined);
 });
 
+test('update-panel changes the title or the params and nothing else', () => {
+  const ws = sample();
+  const titled = must(ws, { type: 'update-panel', panel: 'p2', title: 'Order 1042' });
+  assert.equal(titled.panels.p2!.title, 'Order 1042');
+  assert.deepEqual(titled.panels.p2!.params, ws.panels.p2!.params);
+  assert.deepEqual(titled.roots, ws.roots, 'the layout, and which tab is active, stay as they were');
+
+  const params = { order: 1042, tags: ['a'] };
+  const shown = must(titled, { type: 'update-panel', panel: 'p2', params });
+  assert.equal(shown.panels.p2!.title, 'Order 1042');
+  params.tags.push('b');
+  assert.deepEqual(shown.panels.p2!.params, { order: 1042, tags: ['a'] }, 'the workspace keeps its own copy');
+  assert.deepEqual(must(shown, { type: 'update-panel', panel: 'p2', params: { page: 2 } }).panels.p2!.params, { page: 2 }, 'replaced, not merged');
+  assert.equal(must(shown, { type: 'update-panel', panel: 'p2', params: null }).panels.p2!.params, null);
+
+  mustFail(ws, { type: 'update-panel', panel: 'ghost', title: 'x' }, 'unknown-panel');
+});
+
 test('move-group merges into a group, or recreates the group beside another', () => {
   let ws = sample();
   ws = must(ws, { type: 'move-group', group: groupIdOf(ws, 'p3'), to: { kind: 'tabs', group: groupIdOf(ws, 'p1') } });

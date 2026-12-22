@@ -140,6 +140,21 @@ test('a dock-intent event carries exactly { op } and reaches the document', { sk
     assert.deepEqual(await d.call('log.intents'), ['remove-panel']);
   }));
 
+test('a retitled panel shows its new name on the tab and the close control, and the focused tab keeps the focus', { skip: SKIP }, () =>
+  withPage('normal', async (d) => {
+    await d.page.click(pt(await d.call<R>('tab("a","ed2")')));
+    await d.settle();
+    const before = await d.layout('A');
+    await d.call(`store.dispatch({ type: 'update-panel', panel: 'ed2', title: 'Order 1042' }).ok`);
+    await d.settle();
+    assert.equal(await d.layout('A'), before);
+    assert.match(await d.call<string>('text("a")'), /Order 1042/);
+    assert.deepEqual(await d.page.eval(`(() => {
+      const tab = document.querySelector('dock-root').shadowRoot.activeElement;
+      return [tab?.dataset.pid, tab?.querySelector('[role="button"]').getAttribute('aria-label')];
+    })()`), ['ed2', 'Close Order 1042']);
+  }));
+
 test('S1.5: an empty window shows the empty state', { skip: SKIP }, () =>
   withPage('empty', async (d) => {
     const text = await d.call<string>('text("b")');

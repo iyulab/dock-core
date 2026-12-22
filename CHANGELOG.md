@@ -7,6 +7,12 @@ consumer has to follow are marked **Breaking**. See *Stability* in the README fo
 
 Nothing has been tagged, so the entries are grouped by the day they were committed. If you run a checkout, `git log -1 --format=%cs` gives its date; the sections from that date forward are the ones that may apply to you.
 
+### 2026-12-22
+
+#### Added
+
+- `update-panel`: changes the title or the `params` of a panel that is already placed, without moving it or changing which tab is active. A copy of the workspace that does not know this operation rejects it with `invalid-op`, so update every window of an app together.
+
 ### 2026-11-20
 
 #### Added

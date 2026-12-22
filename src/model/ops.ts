@@ -3,6 +3,7 @@ import { normalize } from './normalize.ts';
 import {
   SCHEMA_VERSION,
   type GroupId,
+  type Json,
   type MutableNode as MNode,
   type MutablePanel,
   type MutableRoot as MRoot,
@@ -44,6 +45,11 @@ export type Op =
   | { readonly type: 'remove-root'; readonly root: RootId }
   | { readonly type: 'add-panel'; readonly panel: Panel; readonly to: Placement }
   | { readonly type: 'remove-panel'; readonly panel: PanelId }
+  /**
+   * Changes what a placed panel is called or what it shows, and leaves where it is alone. A field that is left out keeps
+   * its value; `params` is replaced as a whole, not merged (`null` is a value like any other). At least one field is required.
+   */
+  | { readonly type: 'update-panel'; readonly panel: PanelId; readonly title?: string; readonly params?: Json }
   | { readonly type: 'activate'; readonly panel: PanelId }
   | { readonly type: 'resize'; readonly split: SplitId; readonly sizes: readonly number[] }
   | { readonly type: 'move-panel'; readonly panel: PanelId; readonly to: Placement }
@@ -166,6 +172,12 @@ function checkOp(op: unknown): void {
     case 'remove-panel':
     case 'activate':
       return str('panel');
+    case 'update-panel':
+      str('panel');
+      if (op.title === undefined && op.params === undefined) bad('update-panel: needs a title or params');
+      if (op.title !== undefined && !isString(op.title)) bad('update-panel: title must be a string');
+      if (op.params !== undefined && !isJson(op.params)) bad('update-panel: params must be JSON data');
+      return;
     case 'resize':
       str('split');
       if (!Array.isArray(op.sizes) || !op.sizes.every((s) => typeof s === 'number')) bad('resize: sizes must be a list of numbers');
@@ -337,6 +349,12 @@ function run(w: W, op: Op): void {
       if (!has(w.panels, op.panel)) fail('unknown-panel', `no panel with id "${op.panel}"`);
       takePanel(w, op.panel);
       delete w.panels[op.panel];
+      return;
+    }
+    case 'update-panel': {
+      const panel = own(w.panels, op.panel) ?? fail('unknown-panel', `no panel with id "${op.panel}"`);
+      if (op.title !== undefined) panel.title = op.title;
+      if (op.params !== undefined) panel.params = clone(op.params);
       return;
     }
     case 'activate': {

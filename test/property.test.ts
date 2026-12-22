@@ -21,7 +21,7 @@ function randomOp(ws: Workspace, r: ReturnType<typeof rng>, fresh: () => string)
     return { kind: 'root', root: r.chance(0.7) ? (r.pick(inv.emptyRoots) ?? root()) : root(), ids: { group: fresh() } };
   };
 
-  const kind = r.pick(['add-panel', 'add-panel', 'move-panel', 'move-panel', 'move-panel', 'move-group', 'detach', 'remove-panel', 'activate', 'resize', 'add-root', 'remove-root'] as const)!;
+  const kind = r.pick(['add-panel', 'add-panel', 'move-panel', 'move-panel', 'move-panel', 'move-group', 'detach', 'remove-panel', 'update-panel', 'activate', 'resize', 'add-root', 'remove-root'] as const)!;
   switch (kind) {
     case 'add-panel': {
       const id = fresh();
@@ -35,6 +35,8 @@ function randomOp(ws: Workspace, r: ReturnType<typeof rng>, fresh: () => string)
       return { type: 'detach', panel: panel(), root: r.chance(0.9) ? fresh() : root(), ids: { group: fresh() } };
     case 'remove-panel':
       return { type: 'remove-panel', panel: panel() };
+    case 'update-panel':
+      return { type: 'update-panel', panel: panel(), ...(r.chance(0.5) ? { title: `Title ${r.int(100)}` } : { params: { n: r.int(100) } }) };
     case 'activate':
       return { type: 'activate', panel: panel() };
     case 'resize': {
